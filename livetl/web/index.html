@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Live JA → EN</title>
+<link rel="stylesheet" href="/static/style.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='14'>💬</text></svg>" />
+</head>
+<body>
+
+<header class="bar">
+  <div class="who">
+    <span id="dot" class="dot" data-state="starting"></span>
+    <div class="who-text">
+      <strong id="state">starting</strong>
+      <span id="device">—</span>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="mute"    type="button" title="Stop sending audio (M)"><span class="glyph">⏸</span><span class="label">Pause</span></button>
+    <button id="toggleJa" type="button" title="Show/hide Japanese (J)" aria-pressed="true"><span class="glyph">あ</span><span class="label">Japanese</span></button>
+    <button id="smaller" type="button" title="Smaller text (−)"><span class="glyph">A−</span></button>
+    <button id="bigger"  type="button" title="Bigger text (+)"><span class="glyph">A+</span></button>
+    <a      id="export"  href="/export" title="Download transcript"><span class="glyph">↓</span><span class="label">Save</span></a>
+    <button id="clear"   type="button" title="Clear the feed"><span class="glyph">✕</span><span class="label">Clear</span></button>
+  </div>
+</header>
+
+<main id="feed" aria-live="polite" aria-atomic="false">
+  <p class="empty" id="empty">Waiting for someone to speak…</p>
+</main>
+
+<button id="jump" class="jump" type="button" hidden>↓ New speech</button>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
