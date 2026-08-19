@@ -1,8 +1,18 @@
 # Live JA → EN meeting interpreter
 
 Listens to whatever your PC is playing — Teams, Zoom, Meet, Slack huddles — and
-shows the Japanese and a running English translation side by side in a browser
-tab, while the meeting is still happening.
+shows a running English translation on the left and the Japanese, with furigana
+or rōmaji, on the right, while the meeting is still happening.
+
+```
+┌───────────────────────────────────┬───────────────────────────────────┐
+│ ENGLISH                           │ 日本語                             │
+├───────────────────────────────────┼───────────────────────────────────┤
+│                                   │      らいしゅう      みつ            │
+│ Please submit the quote by        │ 来週までに見積もりを提出してください。   │
+│ next week.                        │ Raishuu made ni mitsumori wo …    │
+└───────────────────────────────────┴───────────────────────────────────┘
+```
 
 ```
 system audio ──► WASAPI loopback ──► 24 kHz mono PCM ──► OpenAI Realtime ──┬─► Japanese  ┐
@@ -38,10 +48,33 @@ narrow window beside the call.
 | Key | |
 |---|---|
 | `M` | pause / resume listening |
-| `J` | show or hide the Japanese |
+| `R` | cycle pronunciation: furigana → rōmaji → off |
+| `J` | show or hide the Japanese column |
 | `+` `-` | text size |
 
-**Save** downloads the whole meeting as Markdown with both languages.
+Hiding the Japanese collapses the page to a single English column. All of these
+are remembered between sessions.
+
+**Save** downloads the whole meeting as Markdown, with the Japanese, the rōmaji
+and the English.
+
+## Pronunciation
+
+Furigana and rōmaji are generated locally by a morphological analyser — no API
+calls, no added latency, no cost — and appear once a line is finalised. While a
+sentence is still streaming the Japanese shows plain, because readings computed
+over half a sentence would be wrong and would visibly jitter.
+
+The two use deliberately different sources: ruby text has to match how a word is
+*written*, while rōmaji has to match how it *sounds*. So the topic particle は
+appears as は in the furigana and as `wa` in the rōmaji, and 学校へ becomes
+`gakkou e`. Loanwords are transliterated rather than translated back —
+プロジェクト is `purojekuto`, not "project" — since the point is what you will
+hear.
+
+Readings come from a dictionary, so rare names and unusual kanji compounds are
+occasionally read wrong. Adding them to `LIVETL_KEYWORDS` helps the transcriber
+get the surface text right, which is what the readings are derived from.
 
 ## Choosing what it listens to
 
@@ -132,6 +165,7 @@ your team — for example if you would rather have literal translations.
 |---|---|
 | [`livetl/audio.py`](livetl/audio.py) | WASAPI loopback capture, downmix, resample, silence gate |
 | [`livetl/realtime.py`](livetl/realtime.py) | Realtime session, reconnection, JA/EN segment assembly |
+| [`livetl/reading.py`](livetl/reading.py) | Furigana and rōmaji |
 | [`livetl/server.py`](livetl/server.py) | FastAPI app, WebSocket fan-out, export |
 | [`livetl/transcript.py`](livetl/transcript.py) | Segment record and Markdown output |
 | [`livetl/web/`](livetl/web/) | The page |
@@ -143,8 +177,8 @@ your team — for example if you would rather have literal translations.
 ```
 
 No API key or audio device needed. They cover the resampling (a pitch-shift bug
-would silently produce nonsense translations) and the turn logic that decides
-which Japanese belongs with which English.
+would silently produce nonsense translations), the turn logic that decides which
+Japanese belongs with which English, and the readings.
 
 ## Privacy
 

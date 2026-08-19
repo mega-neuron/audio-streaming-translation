@@ -24,6 +24,7 @@ from typing import Awaitable, Callable
 from openai import AsyncOpenAI
 
 from .config import TARGET_RATE, Settings
+from .reading import annotate
 from .transcript import Segment
 
 log = logging.getLogger(__name__)
@@ -227,6 +228,10 @@ class LiveTranslator:
         segment.final = True
         segment.ja = segment.ja.strip()
         segment.en = segment.en.strip()
+        # Only now that the Japanese has stopped changing -- furigana computed
+        # over a half-finished sentence would be wrong and would visibly jitter.
+        if segment.ja:
+            segment.ruby, segment.romaji = await asyncio.to_thread(annotate, segment.ja)
         await self._emit(segment)
 
     def _drain_audio(self) -> None:

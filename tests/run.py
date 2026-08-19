@@ -11,7 +11,7 @@ import inspect
 import sys
 import traceback
 
-MODULES = ["tests.test_audio", "tests.test_segments"]
+MODULES = ["tests.test_audio", "tests.test_segments", "tests.test_reading"]
 
 
 async def main() -> int:

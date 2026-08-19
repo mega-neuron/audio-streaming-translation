@@ -1,5 +1,8 @@
-/* Subtitle feed. Segments arrive as deltas and are rewritten in place until
-   the server marks them final, so every render is an update, not an append. */
+/* Subtitle feed. Segments arrive as deltas and are rewritten in place until the
+   server marks them final, so every render is an update, not an append.
+
+   Furigana and rōmaji only exist on finalised segments -- while a sentence is
+   still streaming there is nothing reliable to annotate, so it renders plain. */
 
 const feed = document.getElementById("feed");
 const empty = document.getElementById("empty");
@@ -10,7 +13,14 @@ const deviceLabel = document.getElementById("device");
 
 const btnMute = document.getElementById("mute");
 const btnJa = document.getElementById("toggleJa");
+const btnReading = document.getElementById("reading");
 const btnClear = document.getElementById("clear");
+
+const READINGS = [
+  { mode: "furigana", glyph: "ふ", label: "Furigana" },
+  { mode: "romaji", glyph: "R", label: "Rōmaji" },
+  { mode: "none", glyph: "ふ", label: "No reading" },
+];
 
 const nodes = new Map(); // segment id -> <article>
 let socket = null;
@@ -27,16 +37,28 @@ const prefs = {
     localStorage.setItem("livetl.size", clamped);
     document.documentElement.style.setProperty("--en-size", clamped + "px");
   },
+
   get showJa() { return localStorage.getItem("livetl.ja") !== "0"; },
   set showJa(v) {
     localStorage.setItem("livetl.ja", v ? "1" : "0");
     document.body.classList.toggle("hide-ja", !v);
     btnJa.setAttribute("aria-pressed", String(v));
   },
+
+  get reading() { return localStorage.getItem("livetl.reading") || "furigana"; },
+  set reading(mode) {
+    const entry = READINGS.find((r) => r.mode === mode) || READINGS[0];
+    localStorage.setItem("livetl.reading", entry.mode);
+    for (const r of READINGS) document.body.classList.toggle("reading-" + r.mode, r === entry);
+    btnReading.querySelector(".glyph").textContent = entry.glyph;
+    btnReading.querySelector(".label").textContent = entry.label;
+    btnReading.classList.toggle("on", entry.mode !== "none");
+  },
 };
 
 prefs.size = prefs.size;
 prefs.showJa = prefs.showJa;
+prefs.reading = prefs.reading;
 
 /* ---------- rendering ---------- */
 
@@ -48,18 +70,45 @@ function render(seg) {
     node = document.createElement("article");
     node.className = "seg";
     node.dataset.id = seg.id;
-    node.innerHTML = '<div class="ja"></div><div class="en"></div>';
+    node.innerHTML =
+      '<div class="en"></div>' +
+      '<div class="ja"><span class="ja-text"></span><div class="romaji"></div></div>';
     feed.appendChild(node);
     nodes.set(seg.id, node);
     trim();
   }
 
-  node.querySelector(".ja").textContent = seg.ja;
   node.querySelector(".en").textContent = seg.en;
+  paintJapanese(node.querySelector(".ja-text"), seg);
+  node.querySelector(".romaji").textContent = seg.romaji || "";
   node.classList.toggle("live", !seg.final);
 
   if (pinned) scrollToEnd();
   else jump.hidden = false;
+}
+
+// Built as DOM nodes rather than an HTML string: the transcript is untrusted
+// text and must never be parsed as markup.
+function paintJapanese(host, seg) {
+  host.textContent = "";
+
+  if (!seg.ruby || !seg.ruby.length) {
+    host.textContent = seg.ja;
+    return;
+  }
+
+  for (const [surface, reading] of seg.ruby) {
+    if (!reading) {
+      host.append(surface);
+      continue;
+    }
+    const ruby = document.createElement("ruby");
+    ruby.append(surface);
+    const rt = document.createElement("rt");
+    rt.textContent = reading;
+    ruby.append(rt);
+    host.append(ruby);
+  }
 }
 
 // The DOM only needs what a person could plausibly scroll back to; the full
@@ -91,7 +140,9 @@ function setStatus({ status, detail, device, muted: isMuted }) {
   const shown = muted ? "muted" : status;
 
   dot.dataset.state = shown;
-  stateLabel.textContent = { live: "listening", muted: "paused", connecting: "connecting", error: "error", starting: "starting" }[shown] || shown;
+  stateLabel.textContent =
+    { live: "listening", muted: "paused", connecting: "connecting",
+      error: "error", starting: "starting" }[shown] || shown;
   deviceLabel.textContent = status === "error" ? detail : device || detail || "—";
   deviceLabel.title = deviceLabel.textContent;
 
@@ -149,6 +200,13 @@ jump.addEventListener("click", () => { pinned = true; scrollToEnd(); });
 btnMute.addEventListener("click", () => send({ type: "mute", value: !muted }));
 btnJa.addEventListener("click", () => { prefs.showJa = !prefs.showJa; });
 btnClear.addEventListener("click", () => send({ type: "clear" }));
+
+btnReading.addEventListener("click", () => {
+  const next = (READINGS.findIndex((r) => r.mode === prefs.reading) + 1) % READINGS.length;
+  prefs.reading = READINGS[next].mode;
+  if (pinned) scrollToEnd(); // line heights changed under us
+});
+
 document.getElementById("bigger").addEventListener("click", () => { prefs.size = prefs.size + 2; });
 document.getElementById("smaller").addEventListener("click", () => { prefs.size = prefs.size - 2; });
 
@@ -157,6 +215,7 @@ document.addEventListener("keydown", (e) => {
   const key = e.key.toLowerCase();
   if (key === "m") btnMute.click();
   else if (key === "j") btnJa.click();
+  else if (key === "r") btnReading.click();
   else if (e.key === "+" || e.key === "=") prefs.size = prefs.size + 2;
   else if (e.key === "-") prefs.size = prefs.size - 2;
   else return;

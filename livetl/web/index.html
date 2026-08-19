@@ -19,14 +19,20 @@
   </div>
 
   <div class="controls">
-    <button id="mute"    type="button" title="Stop sending audio (M)"><span class="glyph">⏸</span><span class="label">Pause</span></button>
-    <button id="toggleJa" type="button" title="Show/hide Japanese (J)" aria-pressed="true"><span class="glyph">あ</span><span class="label">Japanese</span></button>
-    <button id="smaller" type="button" title="Smaller text (−)"><span class="glyph">A−</span></button>
-    <button id="bigger"  type="button" title="Bigger text (+)"><span class="glyph">A+</span></button>
-    <a      id="export"  href="/export" title="Download transcript"><span class="glyph">↓</span><span class="label">Save</span></a>
-    <button id="clear"   type="button" title="Clear the feed"><span class="glyph">✕</span><span class="label">Clear</span></button>
+    <button id="mute"     type="button" title="Stop sending audio (M)"><span class="glyph">⏸</span><span class="label">Pause</span></button>
+    <button id="reading"  type="button" title="Cycle pronunciation: furigana / rōmaji / off (R)"><span class="glyph">ふ</span><span class="label">Furigana</span></button>
+    <button id="toggleJa" type="button" title="Show/hide the Japanese column (J)" aria-pressed="true"><span class="glyph">あ</span><span class="label">Japanese</span></button>
+    <button id="smaller"  type="button" title="Smaller text (−)"><span class="glyph">A−</span></button>
+    <button id="bigger"   type="button" title="Bigger text (+)"><span class="glyph">A+</span></button>
+    <a      id="export"   href="/export" title="Download transcript"><span class="glyph">↓</span><span class="label">Save</span></a>
+    <button id="clear"    type="button" title="Clear the feed"><span class="glyph">✕</span><span class="label">Clear</span></button>
   </div>
 </header>
+
+<div class="columns" aria-hidden="true">
+  <span>English</span>
+  <span>日本語</span>
+</div>
 
 <main id="feed" aria-live="polite" aria-atomic="false">
   <p class="empty" id="empty">Waiting for someone to speak…</p>

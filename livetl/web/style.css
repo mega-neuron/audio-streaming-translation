@@ -1,15 +1,18 @@
-/* Read at a glance, mid-meeting, from across a desk. English is the payload;
-   Japanese is the reference you glance at when a translation looks off. */
+/* Read at a glance, mid-meeting, from across a desk. English on the left is the
+   payload; the Japanese on the right is what you check a translation against. */
 
 :root {
   --en-size: 25px;
   --bar-h: 52px;
+  --gutter: clamp(14px, 3.5vw, 44px);
+  --col-gap: clamp(18px, 3vw, 40px);
 
   --bg: #0f1115;
   --bg-bar: #161920;
   --line: #262b36;
   --en: #f2f4f8;
-  --ja: #8b93a4;
+  --ja: #c9d1e0;
+  --rt: #7d8798;
   --muted: #6b7383;
   --accent: #6ea8fe;
   --live: #4ade80;
@@ -25,7 +28,8 @@
     --bg-bar: #ffffff;
     --line: #e3e6ec;
     --en: #14171d;
-    --ja: #6a7180;
+    --ja: #2f3540;
+    --rt: #8a91a0;
     --muted: #878e9c;
     --accent: #2563eb;
     --live: #16a34a;
@@ -38,10 +42,7 @@
 
 * { box-sizing: border-box; }
 
-html, body {
-  height: 100%;
-  margin: 0;
-}
+html, body { height: 100%; margin: 0; }
 
 body {
   background: var(--bg);
@@ -69,12 +70,7 @@ body {
 
 .who { display: flex; align-items: center; gap: 10px; min-width: 0; }
 
-.who-text {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.25;
-  min-width: 0;
-}
+.who-text { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
 
 .who-text strong {
   font-size: 12px;
@@ -89,15 +85,10 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 42vw;
+  max-width: 34vw;
 }
 
-.dot {
-  width: 9px; height: 9px;
-  border-radius: 50%;
-  flex: 0 0 auto;
-  background: var(--muted);
-}
+.dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; background: var(--muted); }
 
 .dot[data-state="live"]       { background: var(--live); box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 22%, transparent); }
 .dot[data-state="connecting"] { background: var(--warn); animation: pulse 1.1s ease-in-out infinite; }
@@ -125,6 +116,7 @@ body {
   font-size: 12.5px;
   text-decoration: none;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .controls button:hover,
@@ -138,8 +130,23 @@ body {
 
 .glyph { font-size: 13px; line-height: 1; }
 
-@media (max-width: 720px) {
-  .label { display: none; }
+@media (max-width: 1000px) { .label { display: none; } }
+
+/* ---- column headings ---- */
+
+.columns {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--col-gap);
+  padding: 7px var(--gutter) 6px;
+  border-bottom: 1px solid var(--line);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--muted);
+  user-select: none;
 }
 
 /* ---- feed ---- */
@@ -148,32 +155,24 @@ body {
   flex: 1 1 auto;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 18px clamp(14px, 5vw, 48px) 40vh;
+  /* Top padding is headroom for the first row's furigana, which would
+     otherwise be clipped by the column headings. */
+  padding: 14px var(--gutter) 40vh;
   scroll-behavior: smooth;
 }
 
-.empty {
-  color: var(--muted);
-  font-size: 15px;
-  text-align: center;
-  margin-top: 18vh;
-}
+.empty { color: var(--muted); font-size: 15px; text-align: center; margin-top: 16vh; }
 
 .seg {
-  padding: 12px 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--col-gap);
+  align-items: start;
+  padding: 14px 0;
   border-top: 1px solid var(--line);
-  max-width: 78ch;
 }
 
 .seg:first-child { border-top: none; }
-
-.seg .ja {
-  font-size: calc(var(--en-size) * .62);
-  line-height: 1.55;
-  color: var(--ja);
-  margin-bottom: 5px;
-  font-family: "Yu Gothic UI", "Meiryo", "MS Gothic", system-ui, sans-serif;
-}
 
 .seg .en {
   font-size: var(--en-size);
@@ -182,7 +181,60 @@ body {
   white-space: pre-wrap;
 }
 
+.seg .ja {
+  font-size: calc(var(--en-size) * .84);
+  line-height: 1.5;
+  color: var(--ja);
+  font-family: "Yu Gothic UI", "Meiryo", "MS Gothic", system-ui, sans-serif;
+}
+
+.seg .romaji {
+  margin-top: 7px;
+  font-size: calc(var(--en-size) * .6);
+  line-height: 1.4;
+  color: var(--rt);
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-style: italic;
+}
+
+/* ---- pronunciation ---- */
+
+ruby { ruby-align: center; }
+
+rt {
+  font-size: .52em;
+  color: var(--rt);
+  font-weight: 400;
+  /* Ruby sits tight to the kanji by default and is hard to read at speed. */
+  transform: translateY(.14em);
+}
+
+/* Furigana needs headroom above each line or the ruby collides with the line
+   above. That extra leading also drops the Japanese below the English, so the
+   English is nudged down by the same amount to keep the two columns aligned. */
+body.reading-furigana .seg .ja { line-height: 2.05; }
+body.reading-furigana .seg .en { padding-top: .25em; }
+body.reading-furigana .seg .romaji { display: none; }
+
+body.reading-romaji rt { display: none; }
+
+body.reading-none rt { display: none; }
+body.reading-none .seg .romaji { display: none; }
+
+/* ---- one column when the Japanese is hidden, or the window is narrow ---- */
+
+body.hide-ja .columns,
+body.hide-ja .seg { grid-template-columns: 1fr; }
+
+body.hide-ja .columns span:last-child,
 body.hide-ja .seg .ja { display: none; }
+
+@media (max-width: 780px) {
+  .columns { display: none; }
+  .seg { grid-template-columns: 1fr; gap: 8px; }
+  .seg .ja { padding-top: 2px; border-top: 1px dashed var(--line); }
+  body.reading-furigana .seg .ja { padding-top: 10px; }
+}
 
 /* The newest, still-growing utterance. */
 .seg.live .en::after {
@@ -196,14 +248,11 @@ body.hide-ja .seg .ja { display: none; }
   animation: blink 1s steps(2, start) infinite;
 }
 
-.seg.live .en:empty::before {
-  content: "…";
-  color: var(--muted);
-}
+.seg.live .en:empty::before { content: "…"; color: var(--muted); }
 
 @keyframes blink { 50% { opacity: 0; } }
 
-/* Dim everything but the last couple of lines, so the eye lands in the right place. */
+/* Dim everything but the last couple of exchanges. */
 .seg:not(:nth-last-child(-n+3)) { opacity: .55; }
 
 /* ---- jump-to-latest ---- */

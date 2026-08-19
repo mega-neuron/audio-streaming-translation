@@ -6,3 +6,9 @@ fastapi>=0.110
 uvicorn[standard]>=0.27
 python-dotenv>=1.0
 websockets>=12.0
+
+# Furigana and romaji, computed locally. unidic-lite is the dictionary and is
+# the bulk of the install (~50 MB); cutlet brings fugashi and jaconv with it.
+cutlet>=0.4
+fugashi>=1.3
+unidic-lite>=1.0.8

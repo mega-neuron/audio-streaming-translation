@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .audio import SystemAudioCapture
 from .config import Settings
+from .prewarm import prewarm_readings
 from .realtime import LiveTranslator
 from .transcript import Segment, Transcript
 
@@ -69,6 +70,7 @@ def create_app(settings: Settings) -> FastAPI:
         )
         translator: LiveTranslator | None = None
         task: asyncio.Task | None = None
+        warm = prewarm_readings()
 
         try:
             capture.start()
@@ -89,10 +91,11 @@ def create_app(settings: Settings) -> FastAPI:
         finally:
             if translator is not None:
                 translator.stop()
-            if task is not None:
-                task.cancel()
-                with contextlib.suppress(asyncio.CancelledError):
-                    await task
+            for pending in (task, warm):
+                if pending is not None:
+                    pending.cancel()
+                    with contextlib.suppress(asyncio.CancelledError):
+                        await pending
             capture.stop()
 
     app = FastAPI(title="Live JA→EN", lifespan=lifespan)

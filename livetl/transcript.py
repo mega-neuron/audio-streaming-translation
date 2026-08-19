@@ -17,6 +17,10 @@ class Segment:
     id: int
     ja: str = ""
     en: str = ""
+    #: (surface, furigana) pairs, filled in once the Japanese stops changing.
+    #: Empty while streaming, so the UI falls back to plain `ja`.
+    ruby: list[list[str]] = field(default_factory=list)
+    romaji: str = ""
     final: bool = False
     started_at: float = field(default_factory=time.time)
 
@@ -56,6 +60,8 @@ class Transcript:
             lines.append(f"**{clock}**")
             if seg.ja:
                 lines.append(f"> {seg.ja}")
+            if seg.romaji:
+                lines.append(f"> *{seg.romaji}*")
             if seg.en:
                 lines.append(f"{seg.en}")
             lines.append("")
