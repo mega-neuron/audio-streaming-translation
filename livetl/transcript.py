@@ -17,9 +17,6 @@ class Segment:
     id: int
     ja: str = ""
     en: str = ""
-    #: Unstable tail of the Japanese the model has not committed to yet. Shown
-    #: greyed out so the speech appears immediately, then folded into `ja`.
-    ja_interim: str = ""
     final: bool = False
     started_at: float = field(default_factory=time.time)
 

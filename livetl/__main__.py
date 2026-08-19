@@ -21,11 +21,11 @@ def main() -> int:
     logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
 
     settings = Settings.load()
-    if not settings.api_key:
+    if not settings.api_key or settings.api_key == "your-key-here":
         print(
             "No API key found.\n"
-            "  1. Get one at https://aistudio.google.com/apikey\n"
-            "  2. Copy .env.example to .env and put the key in GOOGLE_API_KEY\n",
+            "  1. Get one at https://platform.openai.com/api-keys\n"
+            "  2. Put it in .env as OPENAI_API_KEY\n",
             file=sys.stderr,
         )
         return 1

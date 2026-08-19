@@ -1,6 +1,6 @@
-"""List the models your key can reach, highlighting the Live-capable ones.
+"""List the models your key can reach, split into the two roles this app uses.
 
-Model names move around; run this if the default in .env stops working.
+Model names move around; run this if a default in .env stops working.
 
     python -m tools.list_models
 """
@@ -9,28 +9,36 @@ from __future__ import annotations
 
 import sys
 
-from google import genai
+from openai import OpenAI
 
 from livetl.config import Settings
 
 
 def main() -> int:
     settings = Settings.load()
-    if not settings.api_key:
-        print("Set GOOGLE_API_KEY in .env first.", file=sys.stderr)
+    if not settings.api_key or settings.api_key == "your-key-here":
+        print("Set OPENAI_API_KEY in .env first.", file=sys.stderr)
         return 1
 
-    client = genai.Client(api_key=settings.api_key)
-    live, other = [], []
-    for model in client.models.list():
-        name = model.name.removeprefix("models/")
-        actions = set(getattr(model, "supported_actions", None) or [])
-        (live if "bidiGenerateContent" in actions else other).append(name)
+    client = OpenAI(api_key=settings.api_key)
+    try:
+        names = sorted(m.id for m in client.models.list())
+    except Exception as exc:  # noqa: BLE001
+        print(f"Could not list models: {exc}", file=sys.stderr)
+        return 1
 
-    print("\nLive API models (usable as LIVETL_MODEL):\n")
-    for name in sorted(live) or ["  (none reported — try one of the names below)"]:
+    realtime = [n for n in names if "realtime" in n]
+    transcribe = [n for n in names if "transcribe" in n or n.startswith("whisper")]
+
+    print("\nLIVETL_MODEL  (translation, must be a realtime model):\n")
+    for name in realtime or ["  (none — your key may not have realtime access)"]:
         print(f"  {name}")
-    print(f"\n{len(other)} other non-live models available.\n")
+
+    print("\nLIVETL_TRANSCRIBE_MODEL  (the Japanese column):\n")
+    for name in transcribe or ["  (none found)"]:
+        print(f"  {name}")
+
+    print(f"\n{len(names)} models visible in total.\n")
     return 0
 
 

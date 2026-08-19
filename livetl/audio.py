@@ -4,8 +4,9 @@ WASAPI loopback lets us record whatever the machine is *playing* -- the other
 people in the Teams/Zoom/Meet call -- without a virtual cable and without
 touching the microphone. PyAudioWPatch is a PyAudio fork that exposes it.
 
-The device gives us its own native format (usually 48 kHz stereo); Gemini Live
-wants 16 kHz mono PCM16, so everything is converted on the way through.
+The device gives us its own native format (usually 48 kHz stereo); the Realtime
+API pins input to 24 kHz mono PCM16, so everything is converted on the way
+through.
 """
 
 from __future__ import annotations
@@ -85,7 +86,7 @@ def pick_loopback_device(pa: pyaudio.PyAudio) -> dict:
 
 
 class SystemAudioCapture:
-    """Streams 16 kHz mono PCM16 chunks off the speakers into an asyncio queue.
+    """Streams 24 kHz mono PCM16 chunks off the speakers into an asyncio queue.
 
     PortAudio delivers audio on its own thread, so the callback converts the
     block and hands it to the event loop with `call_soon_threadsafe`.

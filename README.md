@@ -5,14 +5,14 @@ shows the Japanese and a running English translation side by side in a browser
 tab, while the meeting is still happening.
 
 ```
-system audio ──► WASAPI loopback ──► 16 kHz mono PCM ──► Gemini Live ──┬─► Japanese  ┐
-   (Windows)      no virtual cable      resampled                      └─► English   ├─► browser
-                                                                                     ┘
+system audio ──► WASAPI loopback ──► 24 kHz mono PCM ──► OpenAI Realtime ──┬─► Japanese  ┐
+   (Windows)      no virtual cable      resampled                          └─► English   ├─► browser
+                                                                                         ┘
 ```
 
-One socket does both jobs: Gemini reports what it heard (the Japanese) and
-answers with the translation (the English), so the two stay in step and there is
-no second API hop to pay for or wait on.
+One socket does both jobs: input transcription reports what was actually said
+(the Japanese) and the model's reply is the translation (the English), so the
+two halves of a subtitle come from the same turn and stay in step.
 
 ## Setup
 
@@ -20,10 +20,10 @@ no second API hop to pay for or wait on.
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 
-copy .env.example .env       # then put your key in GOOGLE_API_KEY
+copy .env.example .env       # then put your key in OPENAI_API_KEY
 ```
 
-Get a key from [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
+Get a key from [platform.openai.com/api-keys](https://platform.openai.com/api-keys).
 
 ## Run
 
@@ -65,28 +65,53 @@ Two caveats worth knowing:
 - Anything else playing on that device (a video, a notification chime) goes to
   the model too. Mute other apps, or give the meeting its own output device.
 
+## Teaching it your team's vocabulary
+
+The single highest-value setting. Put the names the recogniser keeps mangling —
+colleagues, products, your company, recurring project codenames — into
+`LIVETL_KEYWORDS` as a comma-separated list:
+
+```ini
+LIVETL_KEYWORDS=Tanaka-san, Kawasaki, Hikari project, ringi
+```
+
+These go to the transcriber as recognition hints *and* into the translator's
+instructions, so names are both heard correctly and spelled the way your team
+writes them.
+
+## Cost
+
+Realtime audio is billed per minute of audio, so an hour-long meeting is not
+free. Two things keep it down:
+
+- **`LIVETL_MODEL` defaults to `gpt-realtime-mini`**, the cheaper model. If
+  translations feel flat or miss nuance in keigo, switch to `gpt-realtime` —
+  it is a one-line change in `.env` and the main quality lever you have.
+- **The silence gate is on**, so the quiet parts of a meeting are not streamed
+  or billed.
+
+Check current per-minute rates on OpenAI's pricing page before a long meeting.
+
 ## Tuning
 
 All optional, all in `.env`.
 
 | Setting | Default | |
 |---|---|---|
-| `LIVETL_MODEL` | `gemini-2.0-flash-live-001` | Run `python -m tools.list_models` to see what your key can reach. A newer live model usually reads Japanese better — worth trying if translations feel flat. |
-| `LIVETL_SILENCE_GATE` | `1` | Skips near-silent audio so you are not billed for the quiet parts of a meeting. |
-| `LIVETL_SILENCE_THRESHOLD` | `0.006` | Raise it if room noise keeps the stream open; lower it if quiet speakers get clipped. |
+| `LIVETL_MODEL` | `gpt-realtime-mini` | Translation quality. `gpt-realtime` is better and dearer. |
+| `LIVETL_TRANSCRIBE_MODEL` | `gpt-4o-mini-transcribe` | Produces the Japanese column. Falls back to `whisper-1` automatically if unavailable. |
+| `LIVETL_LANGUAGE` | `ja` | Language hint. Improves accuracy and latency; clear it for mixed-language meetings. |
+| `LIVETL_VAD_EAGERNESS` | `medium` | How readily a pause ends a turn. `high` shows subtitles sooner but chops sentences; `low` waits for a complete thought. |
+| `LIVETL_SILENCE_GATE` | `1` | Skips near-silent audio so you are not billed for the quiet parts. |
+| `LIVETL_SILENCE_THRESHOLD` | `0.006` | Raise if background noise keeps the stream open; lower if quiet speakers get clipped. |
 | `LIVETL_SILENCE_HANGOVER_MS` | `1500` | Audio kept streaming after speech stops. This is what lets the model decide a sentence has ended, so do not drop it far below ~1s or the last line of each utterance will hang unfinished. |
 
-With the gate on, a long silence means no audio is sent, and the API may close
-an idle session. That is fine — it reconnects on its own within a second or two,
-and you will see the dot flick amber. Set `LIVETL_SILENCE_GATE=0` to hold the
-connection open continuously instead, at the cost of streaming silence.
+Run `python -m tools.list_models` to see which models your key can actually
+reach.
 
-## Long meetings
-
-Live sessions do not last forever. The server sends a warning before it drops
-one, and the app reconnects immediately, resuming the previous session and
-compacting its context so a two-hour meeting keeps working. Reconnects lose at
-most the sentence in flight.
+With the gate on, a long silence means no audio is sent and the API may close an
+idle session. That is fine — it reconnects on its own, and you will see the dot
+flick amber. Set `LIVETL_SILENCE_GATE=0` to hold the connection open instead.
 
 ## How the translation behaves
 
@@ -98,16 +123,15 @@ Japanese business terms with no clean equivalent (*nemawashi*, *ringi*) are kept
 in romaji with a short gloss the first time.
 
 That prompt lives in [`livetl/config.py`](livetl/config.py) as
-`SYSTEM_INSTRUCTION`. It is the first thing to edit if the register is off for
-your team — for example if you would rather have literal translations, or want
-your product names spelled a particular way.
+`BASE_INSTRUCTION`. It is the first thing to edit if the register is off for
+your team — for example if you would rather have literal translations.
 
 ## Layout
 
 | | |
 |---|---|
 | [`livetl/audio.py`](livetl/audio.py) | WASAPI loopback capture, downmix, resample, silence gate |
-| [`livetl/gemini.py`](livetl/gemini.py) | Live session, reconnection, JA/EN segment assembly |
+| [`livetl/realtime.py`](livetl/realtime.py) | Realtime session, reconnection, JA/EN segment assembly |
 | [`livetl/server.py`](livetl/server.py) | FastAPI app, WebSocket fan-out, export |
 | [`livetl/transcript.py`](livetl/transcript.py) | Segment record and Markdown output |
 | [`livetl/web/`](livetl/web/) | The page |
@@ -119,10 +143,11 @@ your product names spelled a particular way.
 ```
 
 No API key or audio device needed. They cover the resampling (a pitch-shift bug
-would silently produce nonsense translations) and the JA/EN segment pairing.
+would silently produce nonsense translations) and the turn logic that decides
+which Japanese belongs with which English.
 
 ## Privacy
 
-Meeting audio is sent to Google's Gemini API. If your company treats meeting
-content as confidential, check that this is permitted before using it — and note
-that a fully local build (whisper.cpp) is possible if it is not.
+Meeting audio is sent to OpenAI's API. If your company treats meeting content as
+confidential, check that this is permitted before using it — and note that a
+fully local build (whisper.cpp) is possible if it is not.

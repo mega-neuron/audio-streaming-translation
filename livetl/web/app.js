@@ -48,16 +48,13 @@ function render(seg) {
     node = document.createElement("article");
     node.className = "seg";
     node.dataset.id = seg.id;
-    node.innerHTML =
-      '<div class="ja"><span class="ja-final"></span><span class="ja-draft"></span></div>' +
-      '<div class="en"></div>';
+    node.innerHTML = '<div class="ja"></div><div class="en"></div>';
     feed.appendChild(node);
     nodes.set(seg.id, node);
     trim();
   }
 
-  node.querySelector(".ja-final").textContent = seg.ja;
-  node.querySelector(".ja-draft").textContent = seg.ja_interim || "";
+  node.querySelector(".ja").textContent = seg.ja;
   node.querySelector(".en").textContent = seg.en;
   node.classList.toggle("live", !seg.final);
 

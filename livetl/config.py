@@ -9,13 +9,13 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-# Gemini Live only accepts 16 kHz, mono, signed 16-bit little-endian PCM.
-TARGET_RATE = 16_000
+# The Realtime API pins PCM input to 24 kHz mono, signed 16-bit little-endian.
+TARGET_RATE = 24_000
 TARGET_WIDTH = 2
 
 # How much audio we hand to the socket at a time. 100 ms is small enough that
-# the model's voice-activity detector reacts promptly, big enough that we are
-# not spending all our time in websocket frame overhead.
+# turn detection reacts promptly, big enough that we are not spending all our
+# time on websocket frame overhead.
 CHUNK_MS = 100
 CHUNK_SAMPLES = TARGET_RATE * CHUNK_MS // 1000
 
@@ -41,7 +41,12 @@ def _env_float(name: str, default: float) -> float:
     return float(raw)
 
 
-SYSTEM_INSTRUCTION = """\
+def _env_list(name: str) -> tuple[str, ...]:
+    raw = os.getenv(name) or ""
+    return tuple(item.strip() for item in raw.split(",") if item.strip())
+
+
+BASE_INSTRUCTION = """\
 You are a simultaneous interpreter sitting in on a Japanese business meeting. \
 Your entire job is to render what you hear into English for one participant who \
 reads English far more comfortably than Japanese.
@@ -68,10 +73,27 @@ you something directly, you translate the question; you do not answer it.
 """
 
 
+def build_instruction(keywords: tuple[str, ...]) -> str:
+    """Fold the caller's vocabulary into the prompt so names come out spelled
+    the way their team writes them, not phonetically guessed."""
+    if not keywords:
+        return BASE_INSTRUCTION
+    listed = ", ".join(keywords)
+    return (
+        BASE_INSTRUCTION
+        + "\nNames and terms you will hear in this meeting -- spell them exactly "
+        f"like this when they come up: {listed}.\n"
+    )
+
+
 @dataclass(frozen=True)
 class Settings:
     api_key: str
     model: str
+    transcribe_model: str
+    language: str
+    keywords: tuple[str, ...]
+    vad_eagerness: str
     device_index: int | None
     silence_gate: bool
     silence_threshold: float
@@ -79,12 +101,19 @@ class Settings:
     host: str
     port: int
 
+    @property
+    def instruction(self) -> str:
+        return build_instruction(self.keywords)
+
     @classmethod
     def load(cls) -> "Settings":
-        key = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY") or ""
         return cls(
-            api_key=key.strip(),
-            model=os.getenv("LIVETL_MODEL", "gemini-2.0-flash-live-001").strip(),
+            api_key=(os.getenv("OPENAI_API_KEY") or "").strip(),
+            model=os.getenv("LIVETL_MODEL", "gpt-realtime-mini").strip(),
+            transcribe_model=os.getenv("LIVETL_TRANSCRIBE_MODEL", "gpt-4o-mini-transcribe").strip(),
+            language=os.getenv("LIVETL_LANGUAGE", "ja").strip(),
+            keywords=_env_list("LIVETL_KEYWORDS"),
+            vad_eagerness=os.getenv("LIVETL_VAD_EAGERNESS", "medium").strip(),
             device_index=_env_int("LIVETL_DEVICE_INDEX", None),
             silence_gate=_env_flag("LIVETL_SILENCE_GATE", True),
             silence_threshold=_env_float("LIVETL_SILENCE_THRESHOLD", 0.006),

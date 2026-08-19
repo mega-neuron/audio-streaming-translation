@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .audio import SystemAudioCapture
 from .config import Settings
-from .gemini import LiveTranslator
+from .realtime import LiveTranslator
 from .transcript import Segment, Transcript
 
 log = logging.getLogger(__name__)

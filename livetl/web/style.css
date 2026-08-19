@@ -182,9 +182,6 @@ body {
   white-space: pre-wrap;
 }
 
-/* Not yet committed by the recogniser — visibly provisional. */
-.seg .ja-draft { opacity: .5; }
-
 body.hide-ja .seg .ja { display: none; }
 
 /* The newest, still-growing utterance. */
